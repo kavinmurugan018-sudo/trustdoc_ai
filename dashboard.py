@@ -1,4 +1,5 @@
 import streamlit as st
+import fitz
 
 st.set_page_config(page_title="TrustDoc AI", page_icon="📄", layout="wide")
 
@@ -18,17 +19,31 @@ question = st.text_input(
     "Your question",
     placeholder="Example: What is the attendance requirement?"
 )
-
 if st.button("Find answer"):
     if not pdf:
         st.warning("Upload a PDF first.")
     elif not question:
         st.warning("Type a question first.")
     else:
-        st.info("Next, we’ll connect this button to the PDF search.")
+        document = fitz.open(stream=pdf.getvalue(), filetype="pdf")
+        matches = []
 
-st.subheader("Answer")
-st.write("Your document-based answer will appear here.")
+        for page_number, page in enumerate(document, start=1):
+            paragraphs = page.get_text("text").split("\n\n")
 
-st.subheader("Evidence")
-st.write("The supporting paragraph and exact page number will appear here.")
+            for paragraph in paragraphs:
+                paragraph = " ".join(paragraph.split())
+                if paragraph and any(
+                    word.lower() in paragraph.lower()
+                    for word in question.split()
+                    if len(word) > 3
+                ):
+                    matches.append((page_number, paragraph))
+
+        if matches:
+            st.subheader("Matching evidence")
+            for page_number, paragraph in matches[:5]:
+                st.markdown(f"**Page {page_number}**")
+                st.write(paragraph)
+        else:
+            st.info("No matching paragraph found. Try different words.")
